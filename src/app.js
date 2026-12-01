@@ -3,6 +3,9 @@ import express from 'express';
 import helmet from 'helmet';
 import { AppError, errorHandler } from './middlewares/errorHandler.js';
 import authRoutes from './routes/auth.routes.js';
+import contactRoutes from './routes/contact.routes.js';
+import deviceRoutes from './routes/device.routes.js';
+import petRoutes from './routes/pet.routes.js';
 import userRoutes from './routes/user.routes.js';
 
 const app = express();
@@ -17,6 +20,9 @@ app.get('/api/v1/health', (_req, res) => {
 
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/users', userRoutes);
+app.use('/api/v1/devices', deviceRoutes);
+app.use('/api/v1/contact', contactRoutes);
+app.use('/api/v1/pets', petRoutes);
 
 app.use((req, _res, next) => {
   next(new AppError(404, 'NOT_FOUND', `Ruta no encontrada: ${req.method} ${req.originalUrl}`));
