@@ -7,6 +7,9 @@ const envSchema = z.object({
   DIRECT_URL: z.string().min(1, 'DIRECT_URL es requerida'),
   JWT_SECRET: z.string().min(1, 'JWT_SECRET es requerida'),
   JWT_EXPIRES_IN: z.string().min(1).default('7d'),
+  CLOUDINARY_CLOUD_NAME: z.string().min(1, 'CLOUDINARY_CLOUD_NAME es requerida'),
+  CLOUDINARY_API_KEY: z.string().min(1, 'CLOUDINARY_API_KEY es requerida'),
+  CLOUDINARY_API_SECRET: z.string().min(1, 'CLOUDINARY_API_SECRET es requerida'),
 });
 
 const parsed = envSchema.safeParse(process.env);
