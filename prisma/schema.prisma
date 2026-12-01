@@ -1,0 +1,149 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  VETERINARIO_REFUGIO
+  DUENO_ADOPTANTE
+}
+
+enum Species {
+  PERRO
+  GATO
+  OTRO
+}
+
+enum PetStatus {
+  DISPONIBLE_ADOPCION
+  CON_DUENO
+  EXTRAVIADA
+}
+
+enum AdoptionStatus {
+  PENDIENTE
+  APROBADA
+  RECHAZADA
+}
+
+enum RecordType {
+  VACUNA
+  CONSULTA
+  DESPARASITACION
+}
+
+enum AlertStatus {
+  ACTIVA
+  RESUELTA
+}
+
+model User {
+  id           String   @id @default(uuid())
+  fullName     String
+  email        String   @unique
+  passwordHash String
+  phone        String
+  role         Role
+  createdAt    DateTime @default(now())
+
+  deviceTokens     DeviceToken[]
+  pets             Pet[]
+  adoptionRequests AdoptionRequest[]
+  medicalRecords   MedicalRecord[]
+  lostAlerts       LostAlert[]
+  sightings        Sighting[]
+}
+
+model DeviceToken {
+  id        String   @id @default(uuid())
+  userId    String
+  fcmToken  String   @unique
+  platform  String   @default("ANDROID")
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Pet {
+  id          String    @id @default(uuid())
+  ownerId     String
+  name        String
+  species     Species
+  breed       String
+  ageMonths   Int
+  description String
+  photoUrl    String
+  status      PetStatus
+  createdAt   DateTime  @default(now())
+
+  owner            User              @relation(fields: [ownerId], references: [id])
+  adoptionRequests AdoptionRequest[]
+  medicalRecords   MedicalRecord[]
+  lostAlerts       LostAlert[]
+}
+
+model AdoptionRequest {
+  id            String         @id @default(uuid())
+  petId         String
+  applicantId   String
+  housingType   String
+  motivation    String
+  status        AdoptionStatus @default(PENDIENTE)
+  reviewerNotes String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  pet       Pet  @relation(fields: [petId], references: [id])
+  applicant User @relation(fields: [applicantId], references: [id])
+}
+
+model MedicalRecord {
+  id               String     @id @default(uuid())
+  petId            String
+  vetId            String
+  recordType       RecordType
+  title            String
+  diagnosis        String
+  voiceNoteUrl     String?
+  voiceDurationSec Int?
+  nextDoseDate     DateTime?
+  createdAt        DateTime   @default(now())
+
+  pet Pet  @relation(fields: [petId], references: [id])
+  vet User @relation(fields: [vetId], references: [id])
+}
+
+model LostAlert {
+  id                String      @id @default(uuid())
+  petId             String
+  reporterId        String
+  latitude          Float
+  longitude         Float
+  lastSeenReference String
+  status            AlertStatus @default(ACTIVA)
+  createdAt         DateTime    @default(now())
+  resolvedAt        DateTime?
+
+  pet       Pet        @relation(fields: [petId], references: [id])
+  reporter  User       @relation(fields: [reporterId], references: [id])
+  sightings Sighting[]
+}
+
+model Sighting {
+  id         String   @id @default(uuid())
+  alertId    String
+  observerId String
+  latitude   Float
+  longitude  Float
+  photoUrl   String
+  notes      String
+  createdAt  DateTime @default(now())
+
+  alert    LostAlert @relation(fields: [alertId], references: [id])
+  observer User      @relation(fields: [observerId], references: [id])
+}
