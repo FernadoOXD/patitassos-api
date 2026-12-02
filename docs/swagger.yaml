@@ -1,0 +1,926 @@
+openapi: 3.0.3
+info:
+  title: PatitasSOS API
+  version: 1.0.0
+  description: >
+    API RESTful del backend de PatitasSOS para gestión de usuarios, mascotas,
+    adopciones, cartilla médica con notas de voz, radar de extravío,
+    avistamientos y notificaciones push vía Firebase Cloud Messaging.
+servers:
+  - url: https://patitassos-api.onrender.com/api/v1
+    description: Producción HTTPS
+  - url: http://localhost:3000/api/v1
+    description: Desarrollo local
+
+tags:
+  - name: Health
+    description: Estado del servicio
+  - name: Auth
+    description: Registro e inicio de sesión
+  - name: Users
+    description: Perfil del usuario autenticado
+  - name: Devices
+    description: Gestión de tokens FCM para notificaciones push
+  - name: Contact
+    description: Soporte y contacto
+  - name: Pets
+    description: Registro y consulta de mascotas
+  - name: Adoptions
+    description: Solicitudes y dictamen de adopciones
+  - name: Medical Records
+    description: Cartilla médica y notas de voz
+  - name: Lost Alerts
+    description: Radar de extravío y avistamientos
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+          example: Ana López
+        email:
+          type: string
+          format: email
+          example: ana@example.com
+        phone:
+          type: string
+          example: "9611234567"
+        role:
+          type: string
+          enum: [VETERINARIO_REFUGIO, DUENO_ADOPTANTE]
+
+    Pet:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: Firulais
+        species:
+          type: string
+          enum: [PERRO, GATO, OTRO]
+        breed:
+          type: string
+          example: Mestizo
+        ageMonths:
+          type: integer
+          example: 14
+        description:
+          type: string
+          example: Perro amigable y vacunado
+        photoUrl:
+          type: string
+          format: uri
+        status:
+          type: string
+          enum: [DISPONIBLE_ADOPCION, CON_DUENO, EXTRAVIADA]
+        ownerId:
+          type: string
+          format: uuid
+        ownerName:
+          type: string
+          example: Refugio Huellitas
+
+    AdoptionRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        petId:
+          type: string
+          format: uuid
+        applicantId:
+          type: string
+          format: uuid
+        housingType:
+          type: string
+          example: Casa con patio
+        motivation:
+          type: string
+          example: Tengo experiencia cuidando perros rescatados
+        status:
+          type: string
+          enum: [PENDIENTE, APROBADA, RECHAZADA]
+        reviewerNotes:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    MedicalRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        petId:
+          type: string
+          format: uuid
+        vetId:
+          type: string
+          format: uuid
+        vetName:
+          type: string
+          example: Dr. Carlos Ruiz
+        recordType:
+          type: string
+          enum: [VACUNA, CONSULTA, DESPARASITACION]
+        title:
+          type: string
+          example: Vacuna antirrábica
+        diagnosis:
+          type: string
+          example: Paciente sano, se aplica dosis anual
+        voiceNoteUrl:
+          type: string
+          format: uri
+          nullable: true
+        voiceDurationSec:
+          type: integer
+          nullable: true
+          example: 18
+        nextDoseDate:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    LostAlert:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        petId:
+          type: string
+          format: uuid
+        reporterId:
+          type: string
+          format: uuid
+        latitude:
+          type: number
+          format: float
+          example: 16.7516
+        longitude:
+          type: number
+          format: float
+          example: -93.1029
+        lastSeenReference:
+          type: string
+          example: Parque Bicentenario, Tuxtla Gutiérrez
+        status:
+          type: string
+          enum: [ACTIVA, RESUELTA]
+        createdAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type: string
+          format: date-time
+          nullable: true
+        sightingsCount:
+          type: integer
+          example: 2
+
+    Sighting:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        alertId:
+          type: string
+          format: uuid
+        observerId:
+          type: string
+          format: uuid
+        latitude:
+          type: number
+          format: float
+          example: 16.7521
+        longitude:
+          type: number
+          format: float
+          example: -93.1045
+        photoUrl:
+          type: string
+          format: uri
+        notes:
+          type: string
+          example: Visto caminando cerca de la fuente
+        createdAt:
+          type: string
+          format: date-time
+
+    ErrorResponse:
+      type: object
+      required: [success, error]
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              example: VALIDATION_ERROR
+            message:
+              type: string
+              example: Datos de entrada inválidos
+
+  responses:
+    BadRequest:
+      description: Error de validación o regla de negocio
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Token no proporcionado o inválido
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: No tienes permisos para realizar esta acción
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Recurso no encontrado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Verificar estado del servidor
+      description: Endpoint público de salud.
+      responses:
+        '200':
+          description: Servidor operativo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Registrar un nuevo usuario
+      description: Endpoint público. Crea un usuario con rol `VETERINARIO_REFUGIO` o `DUENO_ADOPTANTE`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fullName, email, password, phone, role]
+              properties:
+                fullName:
+                  type: string
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 8
+                phone:
+                  type: string
+                role:
+                  type: string
+                  enum: [VETERINARIO_REFUGIO, DUENO_ADOPTANTE]
+      responses:
+        '201':
+          description: Usuario registrado exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                  user:
+                    $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Iniciar sesión
+      description: Endpoint público. Retorna un JWT y datos básicos del usuario.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Inicio de sesión exitoso
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                  user:
+                    $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /users/me:
+    get:
+      tags: [Users]
+      summary: Obtener perfil del usuario autenticado
+      description: Roles permitidos `VETERINARIO_REFUGIO` y `DUENO_ADOPTANTE`.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Perfil del usuario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /devices:
+    post:
+      tags: [Devices]
+      summary: Registrar o actualizar token FCM
+      description: Roles permitidos `VETERINARIO_REFUGIO` y `DUENO_ADOPTANTE`.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fcmToken]
+              properties:
+                fcmToken:
+                  type: string
+      responses:
+        '201':
+          description: Token registrado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  registered:
+                    type: boolean
+                    example: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /devices/{token}:
+    delete:
+      tags: [Devices]
+      summary: Eliminar token FCM del usuario autenticado
+      description: Roles permitidos `VETERINARIO_REFUGIO` y `DUENO_ADOPTANTE`.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Token desvinculado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  unregistered:
+                    type: boolean
+                    example: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /contact:
+    post:
+      tags: [Contact]
+      summary: Enviar mensaje de soporte o contacto
+      description: Roles permitidos `VETERINARIO_REFUGIO` y `DUENO_ADOPTANTE`.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [subject, message, contactChannel]
+              properties:
+                subject:
+                  type: string
+                message:
+                  type: string
+                contactChannel:
+                  type: string
+      responses:
+        '201':
+          description: Ticket generado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ticketId:
+                    type: string
+                    format: uuid
+                  status:
+                    type: string
+                    example: ENVIADO
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /pets:
+    post:
+      tags: [Pets]
+      summary: Registrar una mascota
+      description: >
+        Roles permitidos `VETERINARIO_REFUGIO` y `DUENO_ADOPTANTE`.
+        Solo `VETERINARIO_REFUGIO` puede publicar con `status = DISPONIBLE_ADOPCION`.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo, name, species, breed, ageMonths, description]
+              properties:
+                photo:
+                  type: string
+                  format: binary
+                name:
+                  type: string
+                species:
+                  type: string
+                  enum: [PERRO, GATO, OTRO]
+                breed:
+                  type: string
+                ageMonths:
+                  type: integer
+                description:
+                  type: string
+                status:
+                  type: string
+                  enum: [DISPONIBLE_ADOPCION, CON_DUENO]
+                  default: CON_DUENO
+      responses:
+        '201':
+          description: Mascota creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pet'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+    get:
+      tags: [Pets]
+      summary: Listar mascotas
+      description: Roles permitidos `VETERINARIO_REFUGIO` y `DUENO_ADOPTANTE`.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [DISPONIBLE_ADOPCION, CON_DUENO, EXTRAVIADA]
+        - name: mine
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: ['true', 'false']
+      responses:
+        '200':
+          description: Arreglo de mascotas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Pet'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /adoptions:
+    post:
+      tags: [Adoptions]
+      summary: Crear solicitud de adopción
+      description: Rol permitido `DUENO_ADOPTANTE`.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [petId, housingType, motivation]
+              properties:
+                petId:
+                  type: string
+                  format: uuid
+                housingType:
+                  type: string
+                motivation:
+                  type: string
+      responses:
+        '201':
+          description: Solicitud creada en estado PENDIENTE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdoptionRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    get:
+      tags: [Adoptions]
+      summary: Listar solicitudes de adopción
+      description: >
+        Roles permitidos `VETERINARIO_REFUGIO` (solicitudes de sus mascotas) y
+        `DUENO_ADOPTANTE` (sus propias solicitudes).
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Lista de solicitudes de adopción
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AdoptionRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /adoptions/{id}/status:
+    patch:
+      tags: [Adoptions]
+      summary: Aprobar o rechazar una solicitud de adopción
+      description: Rol permitido `VETERINARIO_REFUGIO` responsable de la mascota.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [APROBADA, RECHAZADA]
+                reviewerNotes:
+                  type: string
+      responses:
+        '200':
+          description: Solicitud actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdoptionRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /medical-records:
+    post:
+      tags: [Medical Records]
+      summary: Crear registro médico con nota de voz opcional
+      description: Rol permitido `VETERINARIO_REFUGIO`.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [petId, recordType, title, diagnosis]
+              properties:
+                voiceNote:
+                  type: string
+                  format: binary
+                petId:
+                  type: string
+                  format: uuid
+                recordType:
+                  type: string
+                  enum: [VACUNA, CONSULTA, DESPARASITACION]
+                title:
+                  type: string
+                diagnosis:
+                  type: string
+                voiceDurationSec:
+                  type: integer
+                  minimum: 1
+                  maximum: 30
+                nextDoseDate:
+                  type: string
+                  format: date-time
+      responses:
+        '201':
+          description: Registro médico creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MedicalRecord'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /pets/{petId}/medical-records:
+    get:
+      tags: [Medical Records]
+      summary: Obtener cartilla médica de una mascota
+      description: Roles permitidos `VETERINARIO_REFUGIO` y `DUENO_ADOPTANTE`.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: petId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Historial médico ordenado por fecha descendente
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MedicalRecord'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /lost-alerts:
+    post:
+      tags: [Lost Alerts]
+      summary: Reportar extravío de mascota
+      description: Roles permitidos `VETERINARIO_REFUGIO` y `DUENO_ADOPTANTE` (solo el dueño de la mascota).
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [petId, latitude, longitude, lastSeenReference]
+              properties:
+                petId:
+                  type: string
+                  format: uuid
+                latitude:
+                  type: number
+                  minimum: -90
+                  maximum: 90
+                longitude:
+                  type: number
+                  minimum: -180
+                  maximum: 180
+                lastSeenReference:
+                  type: string
+      responses:
+        '201':
+          description: Alerta de extravío creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LostAlert'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    get:
+      tags: [Lost Alerts]
+      summary: Listar alertas de extravío
+      description: Roles permitidos `VETERINARIO_REFUGIO` y `DUENO_ADOPTANTE`.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [ACTIVA, RESUELTA]
+            default: ACTIVA
+      responses:
+        '200':
+          description: Lista de alertas con conteo de avistamientos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LostAlert'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /lost-alerts/{id}/sightings:
+    post:
+      tags: [Lost Alerts]
+      summary: Reportar avistamiento con fotografía
+      description: Roles permitidos `VETERINARIO_REFUGIO` y `DUENO_ADOPTANTE`.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo, latitude, longitude, notes]
+              properties:
+                photo:
+                  type: string
+                  format: binary
+                latitude:
+                  type: number
+                  minimum: -90
+                  maximum: 90
+                longitude:
+                  type: number
+                  minimum: -180
+                  maximum: 180
+                notes:
+                  type: string
+      responses:
+        '201':
+          description: Avistamiento registrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sighting'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    get:
+      tags: [Lost Alerts]
+      summary: Listar avistamientos de una alerta
+      description: Roles permitidos `VETERINARIO_REFUGIO` y `DUENO_ADOPTANTE`.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Lista de avistamientos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Sighting'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /lost-alerts/{id}/resolve:
+    patch:
+      tags: [Lost Alerts]
+      summary: Resolver alerta de extravío
+      description: Roles permitidos `VETERINARIO_REFUGIO` y `DUENO_ADOPTANTE` (solo reportero o propietario).
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Alerta resuelta y mascota restaurada a CON_DUENO
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LostAlert'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
