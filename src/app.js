@@ -2,9 +2,11 @@ import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import { AppError, errorHandler } from './middlewares/errorHandler.js';
+import adoptionRoutes from './routes/adoption.routes.js';
 import authRoutes from './routes/auth.routes.js';
 import contactRoutes from './routes/contact.routes.js';
 import deviceRoutes from './routes/device.routes.js';
+import medicalRoutes from './routes/medical.routes.js';
 import petRoutes from './routes/pet.routes.js';
 import userRoutes from './routes/user.routes.js';
 
@@ -23,6 +25,8 @@ app.use('/api/v1/users', userRoutes);
 app.use('/api/v1/devices', deviceRoutes);
 app.use('/api/v1/contact', contactRoutes);
 app.use('/api/v1/pets', petRoutes);
+app.use('/api/v1/adoptions', adoptionRoutes);
+app.use('/api/v1/medical-records', medicalRoutes);
 
 app.use((req, _res, next) => {
   next(new AppError(404, 'NOT_FOUND', `Ruta no encontrada: ${req.method} ${req.originalUrl}`));
