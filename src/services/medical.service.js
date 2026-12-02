@@ -1,5 +1,6 @@
 import { prisma } from '../config/prisma.js';
 import { AppError } from '../middlewares/errorHandler.js';
+import { sendPushToUser } from './notification.service.js';
 import { uploadBufferToCloudinary } from './storage.service.js';
 
 function formatMedicalRecord(record) {
@@ -47,7 +48,13 @@ export async function createMedicalRecord({ data, file, vetId }) {
     },
   });
 
-  // TODO Fase 4: Enviar Push FCM (NEW_MEDICAL_RECORD) al dueño de la mascota
+  await sendPushToUser(pet.ownerId, {
+    title: 'Cartilla médica actualizada',
+    body: `Se registró ${data.title} para ${pet.name}`,
+    eventType: 'NEW_MEDICAL_RECORD',
+    targetRoute: 'medical_card',
+    resourceId: data.petId,
+  });
 
   return formatMedicalRecord(record);
 }

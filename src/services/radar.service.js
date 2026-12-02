@@ -1,5 +1,6 @@
 import { prisma } from '../config/prisma.js';
 import { AppError } from '../middlewares/errorHandler.js';
+import { sendBroadcastPushExceptUser, sendPushToUser } from './notification.service.js';
 import { uploadBufferToCloudinary } from './storage.service.js';
 
 export async function createLostAlert(
@@ -48,7 +49,13 @@ export async function createLostAlert(
     return created;
   });
 
-  // TODO Bloque B: Enviar Push comunitario (NEW_LOST_ALERT)
+  await sendBroadcastPushExceptUser(reporterId, {
+    title: '¡Mascota extraviada cerca!',
+    body: `${pet.name} se extravió en ${lastSeenReference}`,
+    eventType: 'NEW_LOST_ALERT',
+    targetRoute: 'lost_alert_detail',
+    resourceId: alert.id,
+  });
 
   return alert;
 }
@@ -88,7 +95,10 @@ export async function listLostAlerts(status = 'ACTIVA') {
 }
 
 export async function createSighting(alertId, { latitude, longitude, notes }, file, observerId) {
-  const alert = await prisma.lostAlert.findUnique({ where: { id: alertId } });
+  const alert = await prisma.lostAlert.findUnique({
+    where: { id: alertId },
+    include: { pet: true },
+  });
 
   if (!alert) {
     throw new AppError(404, 'ALERT_NOT_FOUND', 'Alerta de extravío no encontrada');
@@ -115,7 +125,13 @@ export async function createSighting(alertId, { latitude, longitude, notes }, fi
     },
   });
 
-  // TODO Bloque B: Enviar Push al dueño de la mascota (NEW_SIGHTING)
+  await sendPushToUser(alert.pet.ownerId, {
+    title: '¡Nuevo avistamiento reportado!',
+    body: `Alguien reportó haber visto a ${alert.pet.name}`,
+    eventType: 'NEW_SIGHTING',
+    targetRoute: 'lost_alert_detail',
+    resourceId: alert.id,
+  });
 
   return sighting;
 }
