@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { listByPet } from '../controllers/medical.controller.js';
 import { create, list } from '../controllers/pet.controller.js';
 import { authenticateJWT } from '../middlewares/authenticateJWT.js';
 import { uploadPhoto } from '../middlewares/uploadMiddleware.js';
@@ -15,5 +16,6 @@ router.post(
   create
 );
 router.get('/', authenticateJWT, list);
+router.get('/:petId/medical-records', authenticateJWT, listByPet);
 
 export default router;
