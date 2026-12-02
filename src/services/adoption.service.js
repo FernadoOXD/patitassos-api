@@ -1,5 +1,6 @@
 import { prisma } from '../config/prisma.js';
 import { AppError } from '../middlewares/errorHandler.js';
+import { sendPushToUser } from './notification.service.js';
 
 export async function createAdoptionRequest({ petId, housingType, motivation }, applicantId) {
   const pet = await prisma.pet.findUnique({ where: { id: petId } });
@@ -38,7 +39,13 @@ export async function createAdoptionRequest({ petId, housingType, motivation }, 
     },
   });
 
-  // TODO Fase 4: Enviar Push FCM (ADOPTION_REQUEST_RECEIVED) a pet.ownerId
+  await sendPushToUser(pet.ownerId, {
+    title: 'Nueva solicitud de adopción',
+    body: `Alguien quiere adoptar a ${pet.name}`,
+    eventType: 'ADOPTION_REQUEST_RECEIVED',
+    targetRoute: 'adoptions_list',
+    resourceId: adoption.id,
+  });
 
   return adoption;
 }
@@ -137,7 +144,13 @@ export async function updateAdoptionStatus(adoptionId, { status, reviewerNotes }
     });
   }
 
-  // TODO Fase 4: Enviar Push FCM (ADOPTION_STATUS_UPDATED) a adoption.applicantId
+  await sendPushToUser(adoption.applicantId, {
+    title: 'Actualización de tu adopción',
+    body: `Tu solicitud para ${adoption.pet.name} fue ${status.toLowerCase()}`,
+    eventType: 'ADOPTION_STATUS_UPDATED',
+    targetRoute: 'adoptions_list',
+    resourceId: adoption.id,
+  });
 
   return updatedAdoption;
 }

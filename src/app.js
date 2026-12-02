@@ -8,6 +8,7 @@ import contactRoutes from './routes/contact.routes.js';
 import deviceRoutes from './routes/device.routes.js';
 import medicalRoutes from './routes/medical.routes.js';
 import petRoutes from './routes/pet.routes.js';
+import radarRoutes from './routes/radar.routes.js';
 import userRoutes from './routes/user.routes.js';
 
 const app = express();
@@ -27,6 +28,7 @@ app.use('/api/v1/contact', contactRoutes);
 app.use('/api/v1/pets', petRoutes);
 app.use('/api/v1/adoptions', adoptionRoutes);
 app.use('/api/v1/medical-records', medicalRoutes);
+app.use('/api/v1/lost-alerts', radarRoutes);
 
 app.use((req, _res, next) => {
   next(new AppError(404, 'NOT_FOUND', `Ruta no encontrada: ${req.method} ${req.originalUrl}`));
