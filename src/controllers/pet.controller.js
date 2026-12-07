@@ -1,4 +1,4 @@
-import { createPet, listPets } from '../services/pet.service.js';
+import { createPet, deletePet, listPets } from '../services/pet.service.js';
 import { listPetsQuerySchema } from '../validators/pet.validator.js';
 
 export async function create(req, res, next) {
@@ -23,6 +23,15 @@ export async function list(req, res, next) {
       userId: req.user.id,
     });
     return res.status(200).json(pets);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function remove(req, res, next) {
+  try {
+    await deletePet(req.params.id, req.user.id);
+    return res.status(200).json({ deleted: true, id: req.params.id });
   } catch (err) {
     return next(err);
   }

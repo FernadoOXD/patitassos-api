@@ -76,3 +76,23 @@ export async function listPets({ status, mine, userId }) {
 
   return pets.map(formatPet);
 }
+
+export async function deletePet(petId, userId) {
+  const pet = await prisma.pet.findUnique({ where: { id: petId } });
+
+  if (!pet) {
+    throw new AppError(404, 'NOT_FOUND', 'Mascota no encontrada');
+  }
+
+  if (pet.ownerId !== userId) {
+    throw new AppError(403, 'FORBIDDEN', 'No tienes permiso para eliminar esta mascota');
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.sighting.deleteMany({ where: { alert: { petId } } });
+    await tx.lostAlert.deleteMany({ where: { petId } });
+    await tx.medicalRecord.deleteMany({ where: { petId } });
+    await tx.adoptionRequest.deleteMany({ where: { petId } });
+    await tx.pet.delete({ where: { id: petId } });
+  });
+}
